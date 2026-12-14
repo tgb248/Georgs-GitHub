@@ -414,7 +414,6 @@ async function sync() {
   }
   await reload();
   status('');
-  if (missing.length && have.size) toast(missing.length === 1 ? 'Ein neues Kapitel ist da 💛' : `${missing.length} neue Kapitel sind da 💛`);
 }
 
 async function reload() {
