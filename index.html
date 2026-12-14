@@ -26,7 +26,7 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--cream);
     background: radial-gradient(120% 80% at 50% 0%, var(--bg2) 0%, var(--bg1) 60%) fixed;
-    padding-bottom: 190px;
+    padding-bottom: 250px;
   }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
@@ -133,23 +133,12 @@
   .skip { font-size: .95rem; color: var(--cream); min-width: 54px; }
   [hidden] { display: none !important; }
 
-  /* ---------- Statistik ---------- */
-  .stats { margin: 14px 0 4px; padding: 16px; background: var(--card); border-radius: 3px; }
-  .stats .row { display: flex; align-items: baseline; justify-content: space-between; }
-  .stats .big { font-size: 2rem; font-weight: 800; color: var(--amber); font-variant-numeric: tabular-nums; }
-  .stats .row span:last-child { color: var(--muted); font-size: .85rem; }
-  .bigbar { height: 6px; background: var(--line); margin: 8px 0 16px; }
-  .bigbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--amber), var(--orange)); transition: width .6s ease; }
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .tiles div { background: rgba(0,0,0,.18); padding: 10px 8px; border-radius: 2px; text-align: center; }
-  .tiles b small { font-size: .7rem; font-weight: 500; color: var(--muted); margin: 0 3px 0 1px; }
-  .tiles b { display: block; white-space: nowrap; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-  .tiles span { font-size: .72rem; color: var(--muted); }
-  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 70px; margin-top: 16px; }
-  .week div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 4px; }
-  .week i { display: block; width: 100%; min-height: 2px; background: rgba(232,163,23,.35); }
-  .week .today i { background: var(--amber); }
-  .week span { font-size: .68rem; color: var(--muted); }
+  /* ---------- Gesamtfortschritt ---------- */
+  .total { display: flex; justify-content: space-between; font-size: .72rem; color: var(--muted);
+    font-variant-numeric: tabular-nums; margin-bottom: 5px; }
+  .total b { color: var(--amber); font-weight: 700; }
+  .totalbar { height: 3px; background: var(--line); margin-bottom: 12px; }
+  .totalbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--amber), var(--orange)); }
 
   /* ---------- Easter Egg ---------- */
   #egg {
@@ -195,18 +184,6 @@
     <span>Weiterhören<small id="resumeInfo"></small></span>
   </button>
 
-  <h3>Dein Fortschritt</h3>
-  <section class="stats">
-    <div class="row"><span class="big" id="stPct">0 %</span><span id="stLeft"></span></div>
-    <div class="bigbar"><i id="stBar"></i></div>
-    <div class="tiles">
-      <div><b id="stTotal">0 Min.</b><span>Gesamt</span></div>
-      <div><b id="stWeek">0 Min.</b><span>7 Tage</span></div>
-      <div><b id="stStreak">0</b><span>Serie</span></div>
-    </div>
-    <div class="week" id="stDays"></div>
-  </section>
-
   <h3>Kapitel</h3>
   <div id="list"></div>
 
@@ -216,6 +193,8 @@
 
 <div id="player">
   <div class="inner">
+    <div class="total"><span><b id="stPct">0 %</b> geschafft</span><span id="stLeft"></span></div>
+    <div class="totalbar"><i id="stBar"></i></div>
     <div id="pTitle"></div>
     <input type="range" id="seek" min="0" max="1000" value="0">
     <div class="times"><span id="tCur">0:00</span><span id="tLeft">-0:00</span></div>
@@ -288,54 +267,20 @@ const toast = msg => {
 const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
 
-/* ================= Statistik ================= */
-const stats = JSON.parse(localStorage.getItem('stats') || '{}');   // 'YYYY-MM-DD' -> Sekunden
-const dayKey = d => d.toLocaleDateString('sv');
+/* ================= Gesamtfortschritt ================= */
 const fmtLong = s => {
-  const m = Math.floor(s / 60), h = Math.floor(m / 60);
-  if (s > 0 && m < 1) return '< 1 Min.';
+  const m = Math.round(s / 60), h = Math.floor(m / 60);
   return h ? `${h} Std. ${m % 60} Min.` : `${m} Min.`;
 };
-const fmtTile = s => {
-  const m = Math.floor(s / 60), h = Math.floor(m / 60);
-  return h ? `${h}<small>Std</small>${m % 60}<small>Min</small>` : `${m}<small>Min</small>`;
-};
-let lastTick = null;
-function trackListening() {
-  const now = performance.now();
-  if (lastTick !== null) {
-    const dt = Math.min((now - lastTick) / 1000, 2);
-    const k = dayKey(new Date());
-    stats[k] = (stats[k] || 0) + dt;
-    localStorage.setItem('stats', JSON.stringify(stats));
-  }
-  lastTick = now;
-}
 function renderStats() {
   const total = chapters.reduce((a, c) => a + (c.duration || 0), 0);
   const heard = chapters.reduce((a, c) => {
     const p = prog[c.name] || {};
     return a + (p.done ? c.duration : Math.min(p.pos || 0, c.duration || 0));
   }, 0);
-  const pct = total ? Math.floor(heard / total * 100) : 0;
-  $('stPct').textContent = pct + ' %';
+  $('stPct').textContent = (total ? Math.floor(heard / total * 100) : 0) + ' %';
   $('stBar').style.width = (total ? heard / total * 100 : 0) + '%';
-  $('stLeft').textContent = total - heard > 30 ? 'noch ' + fmtLong(total - heard) : (total ? 'Geschafft! 💛' : '');
-  $('stTotal').innerHTML = fmtTile(Object.values(stats).reduce((a, b) => a + b, 0));
-
-  const days = [];
-  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
-  const vals = days.map(d => stats[dayKey(d)] || 0);
-  $('stWeek').innerHTML = fmtTile(vals.reduce((a, b) => a + b, 0));
-  const max = Math.max(...vals, 600);
-  const names = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-  $('stDays').innerHTML = days.map((d, i) =>
-    `<div class="${i === 6 ? 'today' : ''}"><i style="height:${vals[i] / max * 100}%"></i><span>${names[d.getDay()]}</span></div>`).join('');
-
-  let streak = 0; const d = new Date();
-  if ((stats[dayKey(d)] || 0) < 60) d.setDate(d.getDate() - 1);   // heute noch nicht gehört: ab gestern zählen
-  while ((stats[dayKey(d)] || 0) >= 60) { streak++; d.setDate(d.getDate() - 1); }
-  $('stStreak').innerHTML = `${streak}<small>${streak === 1 ? 'Tag' : 'Tage'}</small>`;
+  $('stLeft').textContent = 'noch ' + fmtLong(Math.max(0, total - heard));
 }
 
 /* ================= Liste ================= */
@@ -399,12 +344,11 @@ function storePos() {
   saveProg();
 }
 
-audio.addEventListener('play', () => { lastTick = performance.now(); $('play').innerHTML = ICON_PAUSE; });
-audio.addEventListener('pause', () => { lastTick = null; $('play').innerHTML = ICON_PLAY; storePos(); render(); });
+audio.addEventListener('play', () => { $('play').innerHTML = ICON_PAUSE; });
+audio.addEventListener('pause', () => { $('play').innerHTML = ICON_PLAY; storePos(); render(); });
 audio.addEventListener('timeupdate', () => {
   const d = audio.duration || 0;
-  if (!audio.paused) trackListening();
-  if ((renderStats.n = (renderStats.n || 0) + 1) % 40 === 0) renderStats();
+  if ((renderStats.n = (renderStats.n || 0) + 1) % 8 === 0) renderStats();
   if (!seeking) $('seek').value = d ? audio.currentTime / d * 1000 : 0;
   $('seek').style.setProperty('--p', $('seek').value / 10 + '%');
   $('tCur').textContent = fmt(audio.currentTime);
@@ -563,7 +507,10 @@ setTimeout(() => $('splash').classList.add('hide'), 3100);
 $('splash').onclick = () => $('splash').classList.add('hide');
 DB.getMisc('cover').then(showCover);
 DB.getMisc('egg').then(setEgg);
-reload().then(sync);
+reload().then(() => {
+  const li = chapters.findIndex(c => c.name === localStorage.getItem('last'));
+  if (li >= 0) load(li, false);
+}).then(sync);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
