@@ -55,7 +55,7 @@
   /* ---------- Kopf ---------- */
   header { padding: max(28px, env(safe-area-inset-top)) 22px 8px; text-align: center; }
   .cover {
-    width: 170px; aspect-ratio: 2 / 3; margin: 6px auto 18px;
+    width: 170px; aspect-ratio: 664 / 1000; margin: 6px auto 18px;
     border-radius: 10px; overflow: hidden;
     background: #f2c200; color: #fff;
     box-shadow: 0 18px 40px rgba(0,0,0,.45);
@@ -392,6 +392,14 @@ async function sync() {
   try {
     index = JSON.parse(new TextDecoder().decode(await decrypt(await (await fetch('data/index.bin', { cache: 'no-store' })).arrayBuffer())));
   } catch (e) { status(''); return; }       // offline: einfach mit dem Gespeicherten weitermachen
+  if (index.cover && (await DB.getMisc('coverId')) !== index.cover) {
+    try {
+      const r = await fetch(`data/${index.cover}.bin`, { cache: 'no-store' });
+      const blob = new Blob([await decrypt(await r.arrayBuffer())], { type: 'image/jpeg' });
+      await DB.setMisc('cover', blob); await DB.setMisc('coverId', index.cover);
+      showCover(blob);
+    } catch (e) {}
+  }
   const wanted = new Set(index.chapters.map(c => c.id));
   for (const c of chapters) if (!wanted.has(c.name)) await DB.del(c.name);
   const have = new Set((await DB.all()).map(c => c.name));
@@ -416,6 +424,12 @@ async function sync() {
   status('');
 }
 
+function showCover(blob) {
+  if (!blob) return;
+  const img = new Image(); img.alt = 'Cover'; img.src = URL.createObjectURL(blob);
+  $('cover').replaceChildren(img);
+}
+
 async function reload() {
   const cur = chapters[current] && chapters[current].name;
   chapters = (await DB.all()).sort((a, b) => a.order - b.order);
@@ -426,6 +440,7 @@ async function reload() {
 /* ================= Start ================= */
 setTimeout(() => $('splash').classList.add('hide'), 3100);
 $('splash').onclick = () => $('splash').classList.add('hide');
+DB.getMisc('cover').then(showCover);
 reload().then(sync);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>

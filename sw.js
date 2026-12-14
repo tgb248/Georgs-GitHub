@@ -1,5 +1,5 @@
 // Speichert die App selbst offline. Die Hörbuch-Dateien liegen separat im Speicher des Handys.
-const CACHE = 'hoerbuch-v2';
+const CACHE = 'hoerbuch-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
