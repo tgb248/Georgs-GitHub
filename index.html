@@ -378,7 +378,7 @@ audio.addEventListener('ended', () => {
   const ch = chapters[current];
   prog[ch.name] = { pos: 0, done: true }; saveProg();
   if (current + 1 < chapters.length) load(current + 1, true);
-  else { render(); toast('Das war das letzte Kapitel 💛'); }
+  else render();
 });
 
 let seeking = false;
