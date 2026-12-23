@@ -157,6 +157,20 @@
   }
   #play svg { width: 26px; height: 26px; fill: #2b1608; }
 
+  #player .inner { position: relative; }
+  .speedwrap { position: relative; }
+  #speedMenu {
+    position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 20;
+    background: #3a1f0d; border: 1px solid var(--line); border-radius: 3px;
+    box-shadow: 0 -10px 30px rgba(0,0,0,.45); padding: 4px; min-width: 96px;
+  }
+  #speedMenu button { display: block; width: 100%; text-align: left; padding: 10px 12px; font-size: .95rem;
+    color: var(--cream); font-variant-numeric: tabular-nums; border-radius: 2px; }
+  #speedMenu button.on { background: var(--amber); color: #2b1608; font-weight: 700; }
+  #undo { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(232,163,23,.14); border-left: 3px solid var(--amber);
+    padding: 8px 10px; margin-bottom: 10px; font-size: .85rem; }
+  #undo button { color: var(--amber); font-weight: 700; white-space: nowrap; }
   #toast {
     position: fixed; left: 50%; top: 18px; transform: translate(-50%, -150%); visibility: hidden; transition: transform .3s ease, visibility .3s;
     background: var(--amber); color: #2b1608; padding: 10px 16px; border-radius: 3px;
@@ -193,13 +207,17 @@
 
 <div id="player">
   <div class="inner">
+    <div id="undo" hidden><span id="undoText"></span><button id="undoBtn"></button></div>
     <div class="total"><span><b id="stPct">0 %</b> geschafft</span><span id="stLeft"></span></div>
     <div class="totalbar"><i id="stBar"></i></div>
     <div id="pTitle"></div>
     <input type="range" id="seek" min="0" max="1000" value="0">
     <div class="times"><span id="tCur">0:00</span><span id="tLeft">-0:00</span></div>
     <div class="ctrls">
-      <button class="side" id="speed">1×</button>
+      <div class="speedwrap">
+        <button class="side" id="speed">1×</button>
+        <div id="speedMenu" hidden></div>
+      </div>
       <button class="skip" id="back">↺ 15</button>
       <button id="play" aria-label="Abspielen"></button>
       <button class="skip" id="fwd">30 ↻</button>
@@ -251,8 +269,8 @@ let current = -1;
 let objUrl = null;
 const prog = JSON.parse(localStorage.getItem('progress') || '{}'); // name -> {pos, done}
 const saveProg = () => localStorage.setItem('progress', JSON.stringify(prog));
-const speeds = [1, 1.25, 1.5, 0.75];
-let speedIdx = +(localStorage.getItem('speedIdx') || 0);
+const speeds = [0.75, 1, 1.25, 1.5, 1.75, 2];
+let speed = +(localStorage.getItem('speed') || 1);
 
 const fmt = s => {
   s = Math.max(0, Math.floor(s || 0));
@@ -295,7 +313,7 @@ function render() {
     const pct = p.done ? 100 : ch.duration ? Math.min(100, (p.pos || 0) / ch.duration * 100) : 0;
     const b = document.createElement('button');
     b.className = 'ch' + (i === current ? ' active' : '') + (p.done ? ' done' : '');
-    b.innerHTML = `<span class="num">${p.done ? '✓' : i + 1}</span>
+    b.innerHTML = `<span class="num">${p.done ? '✓' : ((ch.title.match(/\d+/) || ['♪'])[0])}</span>
       <span class="info"><div class="name"></div>
       <div class="meta">${fmt(ch.duration)}${p.pos && !p.done ? ' · noch ' + fmt(ch.duration - p.pos) : ''}</div>
       <div class="bar"><i style="width:${pct}%"></i></div></span>`;
@@ -319,11 +337,12 @@ function render() {
 function load(i, autoplay) {
   const ch = chapters[i];
   if (!ch) return;
+  storePos();
   current = i;
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(ch.blob);
   audio.src = objUrl;
-  audio.playbackRate = speeds[speedIdx];
+  audio.defaultPlaybackRate = audio.playbackRate = speed;
   const p = prog[ch.name] || {};
   audio.addEventListener('loadedmetadata', () => {
     if (p.pos && !p.done && p.pos < audio.duration - 2) audio.currentTime = p.pos;
@@ -376,13 +395,34 @@ $('play').innerHTML = ICON_PLAY;
 $('play').onclick = togglePlay;
 $('back').onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 15); };
 $('fwd').onclick = () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30); };
-$('next').onclick = () => { if (current + 1 < chapters.length) load(current + 1, true); };
-const showSpeed = () => { $('speed').textContent = String(speeds[speedIdx]).replace('.', ',') + '×'; };
-$('speed').onclick = () => {
-  speedIdx = (speedIdx + 1) % speeds.length;
-  localStorage.setItem('speedIdx', speedIdx);
-  audio.playbackRate = speeds[speedIdx]; showSpeed();
+/* Weiter – mit „Zurück“, falls man sich verdrückt hat */
+let undoT;
+$('next').onclick = () => {
+  if (current + 1 >= chapters.length) return;
+  const from = current;
+  load(current + 1, !audio.paused);
+  $('undoText').textContent = 'Aus Versehen?';
+  $('undoBtn').textContent = '‹ Zurück zu ' + chapters[from].title;
+  $('undoBtn').onclick = () => { $('undo').hidden = true; load(from, !audio.paused); };
+  $('undo').hidden = false;
+  clearTimeout(undoT); undoT = setTimeout(() => $('undo').hidden = true, 10000);
 };
+
+/* Geschwindigkeit: Auswahlmenü nach oben */
+const speedLabel = v => String(v).replace('.', ',') + '×';
+const showSpeed = () => {
+  $('speed').textContent = speedLabel(speed) + ' ▴';
+  $('speedMenu').innerHTML = speeds.slice().reverse().map(v =>
+    `<button data-v="${v}" class="${v === speed ? 'on' : ''}">${speedLabel(v)}</button>`).join('');
+};
+$('speed').onclick = e => { e.stopPropagation(); $('speedMenu').hidden = !$('speedMenu').hidden; };
+$('speedMenu').onclick = e => {
+  const v = e.target.dataset.v; if (!v) return;
+  speed = +v; localStorage.setItem('speed', speed);
+  audio.defaultPlaybackRate = audio.playbackRate = speed;
+  showSpeed(); $('speedMenu').hidden = true;
+};
+document.addEventListener('click', e => { if (!e.target.closest('.speedwrap')) $('speedMenu').hidden = true; });
 showSpeed();
 
 /* Sperrbildschirm / Benachrichtigung */
