@@ -209,7 +209,7 @@
     <div class="a">R. F. KUANG</div>
   </div>
   <h2>Yellowface</h2>
-  <p>R. F. Kuang · ein Hörbuch für Anna</p>
+  <p>R. F. Kuang<br>ein Hörbuch für Anna<br>gelesen von Georg</p>
 </header>
 
 <main>
@@ -463,7 +463,7 @@ showSpeed();
 function setMediaSession(ch) {
   if (!('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: ch.title, artist: 'Yellowface – R. F. Kuang', album: 'Hörbuch für Anna',
+    title: ch.title, artist: 'Yellowface – R. F. Kuang', album: 'Hörbuch für Anna · gelesen von Georg',
     artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
   });
   const ms = navigator.mediaSession;
